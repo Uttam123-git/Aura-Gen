@@ -1,126 +1,10 @@
-﻿"use client";
+﻿            <FrictionDashboard
+              metrics={metrics}
+              connection={connection}
+              serverResult={serverResult}
+            />
 
-import { useState } from "react";
-import { useFinancialForm } from "../../financial/FinancialFormProvider";
-
-import {
-  BrainCircuit,
-  Wallet,
-  ShieldCheck,
-  Activity,
-  CheckCircle2,
-  AlertCircle
-} from "lucide-react";
-
-import { useTelemetry } from "../../hooks/useTelemetry";
-
-import {
-  financialSections,
-
-  validateApplication
-
-} from "../../financial/formSchema.mjs";
-
-export default function FinancialPage() {
-  const {
-    state,
-    summary,
-    updateField,
-    submit,
-    reset: resetApplication
-  } = useFinancialForm();
-
-  const { values, errors, submitted } = state;
-  const [enabled, setEnabled] = useState(false);
-
-  const {
-    workspaceRef,
-    metrics,
-    connection,
-    serverResult,
-    reportValidationError,
-    reportFailedClick,
-    reportSuccessfulClick
-  } = useTelemetry({ enabled });
-
-  const completion = summary.completion;
-
-  function submitApplication(event) {
-    event.preventDefault();
-
-    const nextErrors = validateApplication(values);
-
-    if (Object.keys(nextErrors).length > 0) {
-      reportValidationError();
-    } else {
-      reportSuccessfulClick();
-    }
-
-    submit();
-  }
-
-  return (
-    <main className="min-h-screen">
-      <header className="border-b border-slate-800 p-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <BrainCircuit className="h-9 w-9 text-indigo-400" />
-
-            <div>
-              <h1 className="text-xl font-bold">AuraGen Finance</h1>
-              <p className="text-xs text-slate-400">
-                Adaptive financial workspace
-              </p>
-            </div>
-          </div>
-
-          <a href="/" className="text-sm text-indigo-400">
-            Back to dashboard
-          </a>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-7xl p-6">
-        <div className="mb-6 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
-          <p className="text-sm text-indigo-200">
-            Demonstration only. Use fictional information.
-            No real loan application is submitted.
-          </p>
-        </div>
-
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-3xl font-bold">
-              Loan Application
-            </h2>
-
-            <p className="mt-2 text-slate-400">
-              Complete the required financial information.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            aria-pressed={enabled}
-            onClick={() => setEnabled(value => !value)}
-            className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold"
-          >
-            {enabled ? "Disable adaptive monitoring" : "Enable adaptive monitoring"}
-          </button>
-        </div>
-
-        <div className="grid items-start gap-6 lg:grid-cols-4">
-          <section
-            ref={workspaceRef}
-            className="space-y-6 lg:col-span-3"
-          >
-            <form
-              noValidate
-              onSubmit={submitApplication}
-              className="space-y-6"
-            >
-              {financialSections.map(section => (
-                <article
+            <article
                   key={section.id}
                   className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
                 >
@@ -296,4 +180,5 @@ export default function FinancialPage() {
     </main>
   );
 }
+
 
