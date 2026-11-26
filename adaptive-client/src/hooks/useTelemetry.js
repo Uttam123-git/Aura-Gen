@@ -23,6 +23,8 @@ const EMPTY_METRICS = {
 export function useTelemetry({
   enabled = false,
   intervalMs = 1000,
+  onResult = null,
+  onDisconnect = null,
   url = process.env.NEXT_PUBLIC_TELEMETRY_URL ||
     "ws://127.0.0.1:8000/ws/telemetry"
 } = {}) {
@@ -61,6 +63,7 @@ export function useTelemetry({
         setConnection(status);
 
         if (status !== "connected") {
+          onDisconnect?.();
           setSessionId(null);
           setServerResult(null);
         }
@@ -75,6 +78,7 @@ export function useTelemetry({
 
         if (message.type === "telemetry-result") {
           setServerResult(message);
+          onResult?.(message);
         }
       }
     });
@@ -207,7 +211,7 @@ export function useTelemetry({
       collectorRef.current = null;
       clientRef.current = null;
     };
-  }, [enabled, intervalMs, url]);
+  }, [enabled, intervalMs, url, onResult, onDisconnect]);
 
   const reportValidationError = useCallback(() => {
     collectorRef.current?.validationError();
@@ -244,3 +248,4 @@ export function useTelemetry({
     resetTelemetry
   };
 }
+
