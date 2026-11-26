@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
+import { useFinancialForm } from "../../financial/FinancialFormProvider";
 
 import {
   BrainCircuit,
@@ -15,16 +16,22 @@ import { useTelemetry } from "../../hooks/useTelemetry";
 
 import {
   financialSections,
-  createInitialValues,
-  validateApplication,
-  calculateCompletion
+
+  validateApplication
+
 } from "../../financial/formSchema.mjs";
 
 export default function FinancialPage() {
-  const [values, setValues] = useState(createInitialValues);
-  const [errors, setErrors] = useState({});
+  const {
+    state,
+    summary,
+    updateField,
+    submit,
+    reset: resetApplication
+  } = useFinancialForm();
+
+  const { values, errors, submitted } = state;
   const [enabled, setEnabled] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
   const {
     workspaceRef,
@@ -36,45 +43,20 @@ export default function FinancialPage() {
     reportSuccessfulClick
   } = useTelemetry({ enabled });
 
-  const completion = calculateCompletion(values);
-
-  function updateField(name, value) {
-    setValues(previous => ({
-      ...previous,
-      [name]: value
-    }));
-
-    setErrors(previous => {
-      const next = { ...previous };
-      delete next[name];
-      return next;
-    });
-
-    setSubmitted(false);
-  }
+  const completion = summary.completion;
 
   function submitApplication(event) {
     event.preventDefault();
 
     const nextErrors = validateApplication(values);
 
-    setErrors(nextErrors);
-
     if (Object.keys(nextErrors).length > 0) {
       reportValidationError();
-      reportFailedClick();
-      setSubmitted(false);
-      return;
+    } else {
+      reportSuccessfulClick();
     }
 
-    reportSuccessfulClick();
-    setSubmitted(true);
-  }
-
-  function resetApplication() {
-    setValues(createInitialValues());
-    setErrors({});
-    setSubmitted(false);
+    submit();
   }
 
   return (
@@ -314,3 +296,4 @@ export default function FinancialPage() {
     </main>
   );
 }
+
