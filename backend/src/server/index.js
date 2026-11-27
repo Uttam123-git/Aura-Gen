@@ -1,12 +1,20 @@
-
+﻿
 import "dotenv/config";
 
 import { createServer } from "node:http";
+import { createLangChainAdapter } from "./langchainAdapter.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { analyzeIntent } from "../prompts/intentAnalyzer.js";
 import { generateValidatedUI } from "../prompts/generationWorkflow.js";
+import { buildPromptQualityFeedback } from "../prompts/promptIntelligence.js";
+import { PROMPT_VERSION } from "../prompts/systemPrompt.js";
+import { OUTPUT_SCHEMA_VERSION } from "../prompts/outputContract.js";
+import {
+  getDesignSystemManifest,
+  listComponentNames,
+} from "../design-system/index.js";
 import {
   fetchWithRetry,
   ProviderError,
@@ -18,13 +26,24 @@ const MAX_REPAIRS = 2;
 
 const ROUTES = new Map([
   ["/api/health", "GET"],
+  ["/api/meta", "GET"],
+  ["/api/design-system", "GET"],
   ["/api/analyze", "POST"],
   ["/api/generate", "POST"],
+  ["/api/prompt-intelligence", "POST"],
+  ["/api/repair-demo", "POST"],
 ]);
 
 export function createApp({
   generate = createLLMAdapter(),
+  mode,
 } = {}) {
+  const resolvedMode =
+    mode ??
+    (generate?.isMock || process.env.AURAGEN_MOCK === "1"
+      ? "mock"
+      : "live");
+
   return createServer(async (req, res) => {
     const corsOrigin =
       process.env.AURAGEN_CORS_ORIGIN ||
@@ -80,6 +99,32 @@ export function createApp({
         status: "ok",
         service: "auragen-backend",
       });
+    }
+
+    if (path === "/api/meta") {
+      return send(200, {
+        service: "auragen-backend",
+        mode: resolvedMode,
+        model:
+          resolvedMode === "mock"
+            ? "deterministic-mock"
+            : process.env.AURAGEN_MODEL || "gpt-4o-mini",
+        maxRepairs: MAX_REPAIRS,
+        maxAttempts: MAX_REPAIRS + 1,
+        promptVersion: PROMPT_VERSION,
+        outputSchemaVersion: OUTPUT_SCHEMA_VERSION,
+        componentCount: listComponentNames().length,
+        endpoints: Array.from(ROUTES.entries()).map(
+          ([routePath, method]) => ({
+            path: routePath,
+            method,
+          })
+        ),
+      });
+    }
+
+    if (path === "/api/design-system") {
+      return send(200, getDesignSystemManifest());
     }
 
     const contentType = (
@@ -149,6 +194,91 @@ export function createApp({
         );
       }
 
+      if (path === "/api/prompt-intelligence") {
+        return send(
+          200,
+          buildPromptQualityFeedback(body.request)
+        );
+      }
+
+      if (path === "/api/repair-demo") {
+        let callCount = 0;
+        const attemptResponses = [];
+
+        const controlledProvider = async (messages) => {
+          callCount += 1;
+          const lastUserMessage =
+            messages.findLast(
+              (message) => message.role === "user"
+            )?.content || "";
+
+          if (callCount === 1) {
+            const invalidPayload = JSON.stringify({
+              componentName: "GeneratedUI",
+              explanation:
+                "Controlled invalid initial generation for repair demonstration.",
+              code: [
+                'import React from "react";',
+                "export default function BrokenComponent() {",
+                '  return <main dangerouslySetInnerHTML={{ __html: "<p>Unsafe</p>" }} />;',
+                "}",
+              ].join("\n"),
+            });
+
+            attemptResponses.push({
+              attempt: callCount,
+              rawResponse: invalidPayload,
+              repairPromptIncluded: false,
+            });
+
+            return invalidPayload;
+          }
+
+          const safeSnippet = JSON.stringify(
+            String(body.request).slice(0, 160)
+          );
+          const repairedPayload = JSON.stringify({
+            componentName: "GeneratedUI",
+            explanation:
+              "Controlled repair attempt: removed dangerouslySetInnerHTML and matched default export GeneratedUI.",
+            code: [
+              'import React from "react";',
+              "export default function GeneratedUI() {",
+              "  return (",
+              "    <main>",
+              "      <h1>AuraGen Repaired Output</h1>",
+              `      <p>{${safeSnippet}}</p>`,
+              "    </main>",
+              "  );",
+              "}",
+            ].join("\n"),
+          });
+
+          attemptResponses.push({
+            attempt: callCount,
+            rawResponse: repairedPayload,
+            repairPromptIncluded: lastUserMessage.includes(
+              "The previous generation failed validation"
+            ),
+          });
+
+          return repairedPayload;
+        };
+
+        const repairResult = await generateValidatedUI(
+          body.request,
+          controlledProvider,
+          { maxRepairs: MAX_REPAIRS }
+        );
+
+        return send(repairResult.valid ? 200 : 422, {
+          ...repairResult,
+          simulation: true,
+          provider: "controlled-repair-mock",
+          attemptResponses,
+        });
+      }
+
       const result = await generateValidatedUI(
         body.request,
         generate,
@@ -207,9 +337,10 @@ export function createLLMAdapter({
   apiKey = process.env.OPENAI_API_KEY,
   model = process.env.AURAGEN_MODEL || "gpt-4o-mini",
   mock = process.env.AURAGEN_MOCK === "1",
+  provider = process.env.AURAGEN_PROVIDER || "langchain",
 } = {}) {
   if (mock) {
-    return async (messages) => {
+    const mockAdapter = async (messages) => {
       const request =
         messages.findLast(
           (message) => message.role === "user"
@@ -224,6 +355,19 @@ export function createLLMAdapter({
         )}}</p></main>; }`,
       });
     };
+    mockAdapter.isMock = true;
+    return mockAdapter;
+  }
+
+  if (provider === "langchain") {
+    return createLangChainAdapter({
+      apiKey,
+      model
+    });
+  }
+
+  if (provider !== "http") {
+    throw new RangeError("Unsupported AI provider");
   }
 
   return async (messages) => {
@@ -294,3 +438,4 @@ if (
     }
   );
 }
+
