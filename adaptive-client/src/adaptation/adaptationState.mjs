@@ -56,6 +56,7 @@ export function adaptationReducer(state, action) {
           candidate: {
             componentName: output.componentName,
             code: output.code,
+            compiled: output.compiled ?? null,
             explanation: typeof output.explanation === "string"
               ? output.explanation.slice(0, 2000)
               : "",
@@ -144,3 +145,4 @@ export function adaptationReducer(state, action) {
       return state;
   }
 }
+
