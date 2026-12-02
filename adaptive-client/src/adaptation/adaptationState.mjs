@@ -117,7 +117,13 @@ export function adaptationReducer(state, action) {
     }
 
     case "DISCONNECT": {
-      if (state.phase === "active") return state;
+      if (
+        state.phase === "active" ||
+        state.phase === "ready" ||
+        state.phase === "dismissed"
+      ) {
+        return state;
+      }
 
       return {
         ...state,
@@ -145,4 +151,5 @@ export function adaptationReducer(state, action) {
       return state;
   }
 }
+
 

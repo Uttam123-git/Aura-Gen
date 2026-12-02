@@ -161,13 +161,13 @@ test("restore removes accepted interface", () => {
   assert.equal(state.accepted, null);
 });
 
-test("disconnect clears pending candidate", () => {
+test("disconnect preserves pending candidate", () => {
   const state = adaptationReducer(ready(), {
     type: "DISCONNECT"
   });
 
-  assert.equal(state.phase, "idle");
-  assert.equal(state.candidate, null);
+  assert.equal(state.phase, "ready");
+  assert.ok(state.candidate);
 });
 
 test("disconnect preserves accepted interface", () => {
@@ -197,3 +197,4 @@ test("reset clears adaptation history", () => {
     createAdaptationState()
   );
 });
+

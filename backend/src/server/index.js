@@ -340,6 +340,35 @@ export function createLLMAdapter({
   provider = process.env.AURAGEN_PROVIDER || "langchain",
 } = {}) {
   if (mock) {
+    const adaptiveMock = async messages => {
+      const adaptive = messages.some(message =>
+        typeof message.content === "string" &&
+        message.content.includes(
+          "STRICT ADAPTIVE RENDERING REQUIREMENTS"
+        )
+      );
+
+      if (!adaptive) return null;
+
+      return JSON.stringify({
+        componentName: "FinancialGuidance",
+        explanation:
+          "Mock-generated guidance that introduces a simpler financial workflow.",
+        code: `export default function FinancialGuidance() {
+          return (
+            <section>
+              <h2>Your simplified application</h2>
+              <p>Complete one question at a time.</p>
+              <ul>
+                <li>Continue from your existing answers.</li>
+                <li>Review each answer before proceeding.</li>
+                <li>Return to the original form whenever needed.</li>
+              </ul>
+            </section>
+          );
+        }`
+      });
+    };
     const mockAdapter = async (messages) => {
       const request =
         messages.findLast(
@@ -438,4 +467,5 @@ if (
     }
   );
 }
+
 

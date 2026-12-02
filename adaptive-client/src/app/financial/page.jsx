@@ -1,121 +1,516 @@
-﻿            <FrictionDashboard
-              metrics={metrics}
-              connection={connection}
-              serverResult={serverResult}
-            />
+﻿"use client";
 
-            <article
-                  key={section.id}
-                  className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-                >
-                  <div className="mb-6 flex items-center gap-3">
-                    <Wallet className="text-indigo-400" />
+import {
+  useState,
+  useCallback
+} from "react";
 
-                    <h3 className="text-lg font-semibold">
-                      {section.title}
-                    </h3>
-                  </div>
+import Link from "next/link";
 
-                  <div className="grid gap-5 md:grid-cols-2">
-                    {section.fields.map(field => (
-                      <div key={field.name}>
-                        <label
-                          htmlFor={field.name}
-                          className="mb-2 block text-sm text-slate-300"
-                        >
-                          {field.label}
-                          <span className="ml-1 text-red-400">*</span>
-                        </label>
+import {
+  BrainCircuit,
+  Wallet,
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle2,
+  Sparkles,
+  LoaderCircle
+} from "lucide-react";
 
-                        {field.options ? (
-                          <select
-                            id={field.name}
-                            value={values[field.name]}
-                            required
-                            aria-invalid={Boolean(errors[field.name])}
-                            aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
-                            onChange={event =>
-                              updateField(field.name, event.target.value)
-                            }
-                            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3"
+import {
+  useFinancialForm
+} from "../../financial/FinancialFormProvider";
+
+import {
+  financialSections,
+  validateApplication
+} from "../../financial/formSchema.mjs";
+
+import {
+  useTelemetry
+} from "../../hooks/useTelemetry";
+
+import {
+  useAdaptation
+} from "../../hooks/useAdaptation";
+
+import {
+  FrictionDashboard
+} from "../../components/FrictionDashboard";
+
+import {
+  AdaptivePreview
+} from "../../renderer/AdaptivePreview";
+
+import {
+  validateComponentTree
+} from "../../renderer/treeValidator.mjs";
+
+import {
+  FinancialWizard
+} from "../../wizard/FinancialWizard";
+
+export default function FinancialPage() {
+  const {
+    state,
+    summary,
+    updateField,
+    touchField,
+    submit,
+    adapt,
+    restore,
+    reset
+  } = useFinancialForm();
+
+  const {
+    values,
+    errors,
+    submitted,
+    mode
+  } = state;
+
+  const [enabled, setEnabled] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const controller = useAdaptation();
+
+  const {
+    adaptation,
+    receiveResult,
+    disconnect
+  } = controller;
+
+  const monitoring =
+    enabled &&
+    mode === "standard" &&
+    adaptation.phase !== "ready" &&
+    adaptation.phase !== "dismissed" &&
+    adaptation.phase !== "active";
+
+  const handleDisconnect = useCallback(() => {
+    disconnect();
+  }, [disconnect]);
+
+  const {
+    workspaceRef,
+    metrics,
+    connection,
+    serverResult,
+    reportValidationError,
+    reportSuccessfulClick,
+    resetTelemetry
+  } = useTelemetry({
+    enabled: monitoring,
+    onResult: receiveResult,
+    onDisconnect: handleDisconnect
+  });
+
+  function toggleMonitoring() {
+    if (enabled) {
+      setEnabled(false);
+      controller.reset();
+      resetTelemetry();
+      setNotice("Behavioral monitoring disabled.");
+    } else {
+      controller.reset();
+      setEnabled(true);
+      setNotice("");
+    }
+  }
+
+  function acceptAdaptation() {
+    const candidate = adaptation.candidate;
+
+    if (!candidate) return;
+
+    const validation = validateComponentTree(
+      candidate.compiled
+    );
+
+    if (!validation.valid) {
+      controller.reject();
+
+      setNotice(
+        "The generated interface did not pass frontend validation. " +
+        "Your original form has been preserved."
+      );
+
+      return;
+    }
+
+    controller.accept();
+    adapt();
+    setNotice("");
+  }
+
+  function openManualWizard() {
+    controller.reset();
+    adapt();
+
+    setNotice(
+      "Guided mode opened manually. No AI generation was required."
+    );
+  }
+
+  function restoreOriginal() {
+    controller.restore();
+    restore();
+    setEnabled(false);
+    resetTelemetry();
+
+    setNotice(
+      "Original interface restored. All answers have been preserved."
+    );
+  }
+
+  function rejectAdaptation() {
+    controller.reject();
+    setEnabled(false);
+
+    setNotice(
+      "Interface proposal declined. Your original form is unchanged."
+    );
+  }
+
+  function resetApplication() {
+    setEnabled(false);
+    controller.reset();
+    resetTelemetry();
+    reset();
+    setNotice("Demo application reset.");
+  }
+
+  function submitApplication(event) {
+    event.preventDefault();
+
+    const validation = validateApplication(values);
+
+    if (Object.keys(validation).length > 0) {
+      reportValidationError();
+    } else {
+      reportSuccessfulClick();
+    }
+
+    submit();
+  }
+
+  const inputClass =
+    "w-full rounded-lg border border-slate-700 " +
+    "bg-slate-950 p-3 focus:border-indigo-400";
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="border-b border-slate-800">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
+          <Link href="/" className="flex items-center gap-3">
+            <BrainCircuit className="text-indigo-400" />
+
+            <div>
+              <h1 className="font-bold">AuraGen Finance</h1>
+
+              <p className="text-xs text-slate-400">
+                Adaptive Intelligence
+              </p>
+            </div>
+          </Link>
+
+          <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs text-indigo-300">
+            {mode === "adaptive"
+              ? "Guided mode"
+              : "Standard mode"}
+          </span>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-7xl space-y-6 px-5 py-8">
+        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200">
+          Educational demonstration only. Use fictional
+          personal and financial information.
+          No actual loan application is submitted.
+        </div>
+
+        <section className="flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <p className="text-sm font-medium text-indigo-400">
+              Intelligent financial workspace
+            </p>
+
+            <h2 className="mt-2 text-3xl font-bold">
+              Loan Application
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-400">
+              Complete your application using the standard
+              form or conversational guided mode.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            {mode === "standard" && (
+              <button
+                type="button"
+                onClick={openManualWizard}
+                className="flex items-center gap-2 rounded-lg border border-indigo-500/30 px-4 py-3 text-sm text-indigo-300"
+              >
+                <Sparkles size={16} />
+                Guided mode
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-pressed={enabled}
+              disabled={mode === "adaptive"}
+              onClick={toggleMonitoring}
+              className={
+                "rounded-lg border px-4 py-3 text-sm disabled:opacity-40 " +
+                (enabled
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-slate-700 text-slate-300")
+              }
+            >
+              Monitoring: {enabled ? "On" : "Off"}
+            </button>
+          </div>
+        </section>
+
+        {notice && (
+          <div
+            role="status"
+            className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm"
+          >
+            {notice}
+          </div>
+        )}
+
+        {adaptation.phase === "generating" &&
+          mode === "standard" && (
+          <div
+            role="status"
+            className="flex items-center gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-5"
+          >
+            <LoaderCircle className="animate-spin text-indigo-400" />
+
+            <div>
+              <h3 className="font-semibold">
+                Preparing an alternative interface
+              </h3>
+
+              <p className="mt-1 text-sm text-slate-400">
+                AuraGen detected behavioral friction.
+                Your current form remains available.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {adaptation.phase === "ready" &&
+          mode === "standard" && (
+          <section className="space-y-4 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-6">
+            <div className="flex items-center gap-3">
+              <Sparkles className="text-indigo-400" />
+
+              <h3 className="text-lg font-semibold">
+                Would you prefer a simpler interface?
+              </h3>
+            </div>
+
+            <p className="text-sm text-slate-300">
+              An alternative interface has been generated.
+              You can switch to a guided application without
+              losing your existing answers.
+            </p>
+
+            <p className="text-sm text-slate-400">
+              {adaptation.candidate?.explanation}
+            </p>
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={acceptAdaptation}
+                className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold"
+              >
+                Switch to guided mode
+              </button>
+
+              <button
+                type="button"
+                onClick={rejectAdaptation}
+                className="rounded-lg border border-slate-600 px-5 py-3"
+              >
+                Keep original form
+              </button>
+            </div>
+          </section>
+        )}
+
+        {adaptation.phase === "failed" &&
+          mode === "standard" && (
+          <div role="alert" className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-5">
+            <p className="text-sm">
+              AI generation is currently unavailable.
+              You can continue using the original form
+              or open guided mode manually.
+            </p>
+          </div>
+        )}
+
+        <div className="grid items-start gap-6 lg:grid-cols-4">
+          <section
+            ref={workspaceRef}
+            className="min-w-0 space-y-6 lg:col-span-3"
+          >
+            {mode === "adaptive" ? (
+              <>
+                {adaptation.accepted && (
+                  <AdaptivePreview
+                    candidate={adaptation.accepted}
+                    onRestore={restoreOriginal}
+                  />
+                )}
+
+                <FinancialWizard
+                  onRestore={restoreOriginal}
+                  onValidationError={reportValidationError}
+                  onSuccessfulInteraction={reportSuccessfulClick}
+                />
+              </>
+            ) : (
+              <form
+                noValidate
+                onSubmit={submitApplication}
+                className="space-y-6"
+              >
+                {financialSections.map(section => (
+                  <article
+                    key={section.id}
+                    className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
+                  >
+                    <div className="mb-6 flex items-center gap-3">
+                      <Wallet className="text-indigo-400" />
+
+                      <h3 className="text-lg font-semibold">
+                        {section.title}
+                      </h3>
+                    </div>
+
+                    <div className="grid gap-5 md:grid-cols-2">
+                      {section.fields.map(field => (
+                        <div key={field.name}>
+                          <label
+                            htmlFor={field.name}
+                            className="mb-2 block text-sm text-slate-300"
                           >
-                            <option value="">Select an option</option>
+                            {field.label}
+                            <span className="ml-1 text-red-400">*</span>
+                          </label>
 
-                            {field.options.map(option => (
-                              <option key={option} value={option}>
-                                {option}
+                          {field.options ? (
+                            <select
+                              id={field.name}
+                              value={values[field.name]}
+                              required
+                              onBlur={() => touchField(field.name)}
+                              onChange={event =>
+                                updateField(field.name, event.target.value)
+                              }
+                              aria-invalid={Boolean(errors[field.name])}
+                              aria-describedby={
+                                errors[field.name]
+                                  ? `${field.name}-error`
+                                  : undefined
+                              }
+                              className={inputClass}
+                            >
+                              <option value="">
+                                Select an option
                               </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            id={field.name}
-                            type={field.type}
-                            min={field.min}
-                            max={field.max}
-                            required
-                            aria-invalid={Boolean(errors[field.name])}
-                            aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
-                            value={values[field.name]}
-                            onChange={event =>
-                              updateField(field.name, event.target.value)
-                            }
-                            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3"
-                          />
-                        )}
 
-                        {errors[field.name] && (
-                          <p
-                            id={`${field.name}-error`}
-                            className="mt-2 text-xs text-red-400"
-                          >
-                            {errors[field.name]}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                              {field.options.map(option => (
+                                <option key={option} value={option}>
+                                  {option}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              id={field.name}
+                              type={field.type}
+                              min={field.min}
+                              max={field.max}
+                              maxLength={120}
+                              required
+                              autoComplete="off"
+                              value={values[field.name]}
+                              onBlur={() => touchField(field.name)}
+                              onChange={event =>
+                                updateField(field.name, event.target.value)
+                              }
+                              aria-invalid={Boolean(errors[field.name])}
+                              aria-describedby={
+                                errors[field.name]
+                                  ? `${field.name}-error`
+                                  : undefined
+                              }
+                              className={inputClass}
+                            />
+                          )}
+
+                          {errors[field.name] && (
+                            <p
+                              id={`${field.name}-error`}
+                              className="mt-2 text-xs text-red-400"
+                            >
+                              {errors[field.name]}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+
+                {Object.keys(errors).length > 0 && (
+                  <div role="alert" className="flex gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
+                    <AlertCircle className="shrink-0" />
+
+                    <p>
+                      Correct {Object.keys(errors).length}
+                      {" "}invalid or incomplete fields.
+                    </p>
                   </div>
-                </article>
-              ))}
+                )}
 
-              {Object.keys(errors).length > 0 && (
-                <div role="alert" className="flex gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
-                  <AlertCircle className="shrink-0" />
+                {submitted && (
+                  <div role="status" className="flex gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-300">
+                    <CheckCircle2 className="shrink-0" />
 
-                  <p>
-                    Please correct {Object.keys(errors).length} invalid or incomplete fields.
-                  </p>
+                    <p>
+                      Demo application validated successfully.
+                      No information has been submitted to a lender.
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold"
+                  >
+                    Validate application
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={resetApplication}
+                    className="rounded-lg border border-slate-700 px-6 py-3"
+                  >
+                    Reset form
+                  </button>
                 </div>
-              )}
-
-              {submitted && (
-                <div role="status" className="flex gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-300">
-                  <CheckCircle2 className="shrink-0" />
-
-                  <p>
-                    Demo application validated successfully.
-                    No information has been submitted to a lender.
-                  </p>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold"
-                >
-                  Validate application
-                </button>
-
-                <button
-                  type="button"
-                  onClick={resetApplication}
-                  className="rounded-lg border border-slate-700 px-6 py-3"
-                >
-                  Reset form
-                </button>
-              </div>
-            </form>
+              </form>
+            )}
           </section>
 
           <aside className="space-y-5 lg:sticky lg:top-6">
@@ -125,53 +520,41 @@
               </h3>
 
               <p className="my-4 text-4xl font-bold">
-                {completion}%
+                {summary.completion}%
               </p>
 
               <progress
                 aria-label="Application completion"
-                value={completion}
-                max="100"
+                value={summary.completion}
+                max={100}
                 className="h-3 w-full accent-indigo-500"
               />
-            </article>
 
-            <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <Activity className="text-indigo-400" />
-                <h3 className="font-semibold">Live telemetry</h3>
+              <div className="mt-5 space-y-2 text-xs text-slate-400">
+                <p>Mode: {mode}</p>
+                <p>Interface transitions: {summary.adaptationCount}</p>
+                <p>Generated proposals: {adaptation.generatedCount}</p>
               </div>
-
-              <p className="mb-4 text-xs text-slate-400">
-                Connection: {connection}
-              </p>
-
-              {Object.entries(metrics).map(([key, value]) => (
-                <div
-                  key={key}
-                  className="flex justify-between border-b border-slate-800 py-3 text-sm"
-                >
-                  <span className="text-slate-400">{key}</span>
-                  <span className="font-semibold">
-                    {Math.round(value)}
-                  </span>
-                </div>
-              ))}
-
-              <p className="mt-4 text-xs text-slate-400">
-                Backend status: {serverResult?.status || "Waiting"}
-              </p>
             </article>
+
+            <FrictionDashboard
+              metrics={metrics}
+              connection={connection}
+              serverResult={serverResult}
+            />
 
             <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
               <ShieldCheck className="mb-3 text-emerald-400" />
 
-              <h3 className="font-semibold">Privacy protection</h3>
+              <h3 className="font-semibold">
+                Privacy protection
+              </h3>
 
               <p className="mt-3 text-xs leading-relaxed text-slate-400">
                 Form values remain in browser memory.
-                Only behavioral metrics are transmitted when
-                monitoring is enabled.
+                Only behavioral metrics are transmitted
+                when monitoring is active.
+                Monitoring pauses during guided mode.
               </p>
             </article>
           </aside>
@@ -180,7 +563,3 @@
     </main>
   );
 }
-
-
-
-
