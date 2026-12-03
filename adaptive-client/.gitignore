@@ -6,3 +6,8 @@ coverage/
 .env*
 !.env.example
 *.log
+
+# Browser test artifacts
+playwright-report/
+test-results/
+playwright/.cache/

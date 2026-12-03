@@ -370,6 +370,9 @@ export function createLLMAdapter({
       });
     };
     const mockAdapter = async (messages) => {
+      const adaptive = await adaptiveMock(messages);
+
+      if (adaptive) return adaptive;
       const request =
         messages.findLast(
           (message) => message.role === "user"
@@ -467,5 +470,6 @@ if (
     }
   );
 }
+
 
 
