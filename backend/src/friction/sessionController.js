@@ -1,3 +1,5 @@
+﻿import { createTemporalFrictionEngine } from "./temporalFriction.js";
+
 import {
   calculateCognitiveLoad
 } from "./cognitiveLoad.js";
@@ -10,6 +12,7 @@ export function createAdaptiveSession({
   generate,
   context = {},
   cooldownMs = 30000,
+  temporalPolicy = null,
   clock = Date.now
 } = {}) {
   if (typeof generate !== "function") {
@@ -32,6 +35,10 @@ export function createAdaptiveSession({
       "Clock must be a function"
     );
   }
+
+  const temporal = temporalPolicy === null
+    ? null
+    : createTemporalFrictionEngine(temporalPolicy);
 
   let busy = false;
   let closed = false;
@@ -76,16 +83,26 @@ export function createAdaptiveSession({
     const friction =
       calculateCognitiveLoad(metrics);
 
+    const temporalResult = temporal
+      ? temporal.evaluate(metrics, clock())
+      : null;
+
     totalEvents++;
     lastScore = friction.score;
 
     const base = {
       score: friction.score,
       level: friction.level,
-      shouldAdapt: friction.shouldAdapt
+      shouldAdapt: friction.shouldAdapt,
+      ...(temporalResult ? {
+        temporal: temporalResult
+      } : {})
     };
 
     if (busy) {
+      if (temporalResult?.triggerAdaptation) {
+        temporal.reset();
+      }
       return {
         ...base,
         status: "generation-in-progress",
@@ -93,7 +110,10 @@ export function createAdaptiveSession({
       };
     }
 
-    if (!friction.shouldAdapt) {
+    if (
+      !friction.shouldAdapt ||
+      (temporalResult && !temporalResult.sustained)
+    ) {
       lastStatus = "monitoring";
 
       return {
@@ -107,6 +127,9 @@ export function createAdaptiveSession({
       getCooldown(clock());
 
     if (remainingCooldownMs > 0) {
+      if (temporalResult?.triggerAdaptation) {
+        temporal.reset();
+      }
       lastStatus = "cooldown";
 
       return {
@@ -114,6 +137,19 @@ export function createAdaptiveSession({
         status: lastStatus,
         triggered: false,
         remainingCooldownMs
+      };
+    }
+
+    if (
+      temporalResult &&
+      !temporalResult.triggerAdaptation
+    ) {
+      lastStatus = "monitoring";
+
+      return {
+        ...base,
+        status: lastStatus,
+        triggered: false
       };
     }
 
