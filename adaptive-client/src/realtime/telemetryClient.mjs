@@ -1,4 +1,6 @@
-﻿const METRICS = [
+﻿import { serializeTelemetryContext } from "./contextProtocol.mjs";
+
+const METRICS = [
   "rageClicks",
   "hesitationMs",
   "erraticMovements",
@@ -151,7 +153,7 @@ export function createTelemetryClient({
     }
   }
 
-  function sendTelemetry(metrics) {
+  function sendTelemetry(metrics, context = null) {
     if (!metrics || typeof metrics !== "object") {
       return false;
     }
@@ -168,9 +170,12 @@ export function createTelemetryClient({
       normalized[key] = value;
     }
 
+    const safeContext = serializeTelemetryContext(context);
+
     return send({
       type: "telemetry",
-      metrics: normalized
+      metrics: normalized,
+      ...(safeContext ? { context: safeContext } : {})
     });
   }
 
@@ -212,3 +217,4 @@ export function createTelemetryClient({
     getState
   };
 }
+

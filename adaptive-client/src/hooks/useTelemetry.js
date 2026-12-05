@@ -7,11 +7,18 @@ import {
   useCallback
 } from "react";
 
-import { createTelemetryCollector }
-  from "../telemetry/collector.mjs";
+import {
+  createTelemetryCollector
+} from "../telemetry/collector.mjs";
 
-import { createTelemetryClient }
-  from "../realtime/telemetryClient.mjs";
+import {
+  createContextTracker,
+  normalizeSection
+} from "../telemetry/contextTracker.mjs";
+
+import {
+  createTelemetryClient
+} from "../realtime/telemetryClient.mjs";
 
 const EMPTY_METRICS = {
   rageClicks: 0,
@@ -29,10 +36,11 @@ export function useTelemetry({
     "ws://127.0.0.1:8000/ws/telemetry"
 } = {}) {
   const collectorRef = useRef(null);
-  const clientRef = useRef(null);
+  const contextRef = useRef(null);
   const workspaceRef = useRef(null);
 
   const [metrics, setMetrics] = useState(EMPTY_METRICS);
+  const [context, setContext] = useState(null);
   const [connection, setConnection] = useState("disconnected");
   const [serverResult, setServerResult] = useState(null);
   const [sessionId, setSessionId] = useState(null);
@@ -40,19 +48,29 @@ export function useTelemetry({
   useEffect(() => {
     if (!enabled) {
       setMetrics(EMPTY_METRICS);
+      setContext(null);
       setConnection("disconnected");
       setServerResult(null);
       setSessionId(null);
       return;
     }
 
+    const clock = () => performance.now();
+
     const collector = createTelemetryCollector({
-      clock: () => performance.now()
+      clock
+    });
+
+    const tracker = createContextTracker({
+      clock
     });
 
     collectorRef.current = collector;
+    contextRef.current = tracker;
 
     let active = true;
+
+    const workspace = workspaceRef.current;
 
     const client = createTelemetryClient({
       url,
@@ -83,9 +101,23 @@ export function useTelemetry({
       }
     });
 
-    clientRef.current = client;
+    function sectionOf(target) {
+      if (!(target instanceof Element)) {
+        return null;
+      }
 
-    const workspace = workspaceRef.current;
+      const element = target.closest(
+        "[data-auragen-section]"
+      );
+
+      if (!element || !workspace?.contains(element)) {
+        return null;
+      }
+
+      return normalizeSection(
+        element.dataset.auragenSection
+      );
+    }
 
     function isField(target) {
       return target instanceof Element &&
@@ -98,22 +130,47 @@ export function useTelemetry({
       if (document.hidden) return;
 
       const target = event.target instanceof Element
-        ? event.target.closest("button, input, select, textarea, a")
+        ? event.target.closest(
+            "button, input, select, textarea, a"
+          )
         : null;
 
-      if (!target || !workspace?.contains(target)) return;
+      if (
+        !target ||
+        !workspace?.contains(target) ||
+        target.matches("input[type=password]")
+      ) {
+        return;
+      }
 
       collector.click(
         event.clientX,
         event.clientY,
         target
       );
+
+      const section = sectionOf(target);
+
+      if (section) {
+        tracker.activate(section);
+
+        tracker.record(
+          section,
+          "click",
+          event.clientX,
+          event.clientY,
+          target
+        );
+      }
     }
 
     let lastMove = -Infinity;
 
     function handleMove(event) {
-      if (document.hidden || event.pointerType === "touch") {
+      if (
+        document.hidden ||
+        event.pointerType === "touch"
+      ) {
         return;
       }
 
@@ -127,47 +184,80 @@ export function useTelemetry({
         event.clientX,
         event.clientY
       );
+
+      tracker.record(
+        sectionOf(event.target),
+        "move",
+        event.clientX,
+        event.clientY
+      );
     }
 
     function handleFocus(event) {
-      if (isField(event.target)) {
-        collector.focus();
+      if (document.hidden || !isField(event.target)) {
+        return;
       }
+
+      collector.focus();
+      tracker.focus(sectionOf(event.target));
     }
 
     function handleBlur(event) {
-      if (isField(event.target)) {
-        collector.blur();
-      }
+      if (!isField(event.target)) return;
+
+      collector.blur();
+      tracker.blur();
     }
 
     function handleActivity(event) {
-      if (isField(event.target)) {
-        collector.activity();
+      if (document.hidden || !isField(event.target)) {
+        return;
       }
+
+      collector.activity();
+      tracker.activity(sectionOf(event.target));
     }
 
     function handleInvalid(event) {
-      if (isField(event.target)) {
-        collector.validationError();
+      if (document.hidden || !isField(event.target)) {
+        return;
       }
+
+      collector.validationError();
+
+      tracker.record(
+        sectionOf(event.target),
+        "validationError"
+      );
     }
 
     function handleVisibility() {
       if (document.hidden) {
         collector.pause();
+        tracker.pause();
       } else {
         collector.resume();
+        tracker.resume();
       }
     }
 
-    workspace?.addEventListener("click", handleClick);
-    workspace?.addEventListener("pointermove", handleMove);
-    workspace?.addEventListener("focusin", handleFocus);
-    workspace?.addEventListener("focusout", handleBlur);
-    workspace?.addEventListener("input", handleActivity);
-    workspace?.addEventListener("change", handleActivity);
-    workspace?.addEventListener("invalid", handleInvalid, true);
+    const listeners = [
+      ["click", handleClick, false],
+      ["pointermove", handleMove, false],
+      ["focusin", handleFocus, false],
+      ["focusout", handleBlur, false],
+      ["input", handleActivity, false],
+      ["change", handleActivity, false],
+      ["invalid", handleInvalid, true]
+    ];
+
+    for (const [name, handler, capture] of listeners) {
+      workspace?.addEventListener(
+        name,
+        handler,
+        capture
+      );
+    }
 
     document.addEventListener(
       "visibilitychange",
@@ -182,9 +272,15 @@ export function useTelemetry({
       if (!active || document.hidden) return;
 
       const snapshot = collector.snapshot();
+      const contextual = tracker.snapshot();
 
       setMetrics(snapshot);
-      client.sendTelemetry(snapshot);
+      setContext(contextual);
+
+      client.sendTelemetry(
+        snapshot,
+        contextual
+      );
     }, Math.max(500, intervalMs));
 
     return () => {
@@ -192,13 +288,13 @@ export function useTelemetry({
 
       clearInterval(timer);
 
-      workspace?.removeEventListener("click", handleClick);
-      workspace?.removeEventListener("pointermove", handleMove);
-      workspace?.removeEventListener("focusin", handleFocus);
-      workspace?.removeEventListener("focusout", handleBlur);
-      workspace?.removeEventListener("input", handleActivity);
-      workspace?.removeEventListener("change", handleActivity);
-      workspace?.removeEventListener("invalid", handleInvalid, true);
+      for (const [name, handler, capture] of listeners) {
+        workspace?.removeEventListener(
+          name,
+          handler,
+          capture
+        );
+      }
 
       document.removeEventListener(
         "visibilitychange",
@@ -207,15 +303,24 @@ export function useTelemetry({
 
       client.disconnect();
       collector.reset();
+      tracker.reset();
 
       collectorRef.current = null;
-      clientRef.current = null;
+      contextRef.current = null;
     };
   }, [enabled, intervalMs, url, onResult, onDisconnect]);
 
-  const reportValidationError = useCallback(() => {
-    collectorRef.current?.validationError();
-  }, []);
+  const reportValidationError = useCallback(
+    (section = null) => {
+      collectorRef.current?.validationError();
+
+      contextRef.current?.record(
+        section,
+        "validationError"
+      );
+    },
+    []
+  );
 
   const reportFailedClick = useCallback(() => {
     collectorRef.current?.failedClick();
@@ -227,18 +332,22 @@ export function useTelemetry({
 
   const resetTelemetry = useCallback(() => {
     collectorRef.current?.reset();
+    contextRef.current?.reset();
 
     if (document.hidden) {
       collectorRef.current?.pause();
+      contextRef.current?.pause();
     }
 
     setMetrics(EMPTY_METRICS);
+    setContext(null);
     setServerResult(null);
   }, []);
 
   return {
     workspaceRef,
     metrics,
+    context,
     connection,
     serverResult,
     sessionId,
@@ -248,4 +357,3 @@ export function useTelemetry({
     resetTelemetry
   };
 }
-

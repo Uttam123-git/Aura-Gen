@@ -1,3 +1,5 @@
+﻿import { normalizeFrictionContext } from "../friction/contextAnalysis.js";
+
 import {
   WebSocketServer,
   WebSocket
@@ -67,7 +69,8 @@ function validateMessage(message) {
 
   return {
     type: "telemetry",
-    metrics: normalized
+    metrics: normalized,
+    context: normalizeFrictionContext(message.context)
   };
 }
 
@@ -207,7 +210,8 @@ export function createTelemetryGateway({
 
         const result =
           await session.processTelemetry(
-            message.metrics
+            message.metrics,
+            message.context
           );
 
         send(socket, {

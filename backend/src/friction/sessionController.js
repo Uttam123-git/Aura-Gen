@@ -1,4 +1,6 @@
-﻿import { createTemporalFrictionEngine } from "./temporalFriction.js";
+﻿import { analyzeFrictionContext } from "./contextAnalysis.js";
+
+import { createTemporalFrictionEngine } from "./temporalFriction.js";
 
 import {
   calculateCognitiveLoad
@@ -75,7 +77,7 @@ export function createAdaptiveSession({
     };
   }
 
-  async function processTelemetry(metrics) {
+  async function processTelemetry(metrics, telemetryContext = null) {
     if (closed) {
       throw new Error("Session is closed");
     }
@@ -87,11 +89,18 @@ export function createAdaptiveSession({
       ? temporal.evaluate(metrics, clock())
       : null;
 
+    const contextual = analyzeFrictionContext(
+      telemetryContext
+    );
+
     totalEvents++;
     lastScore = friction.score;
 
     const base = {
       score: friction.score,
+      ...(telemetryContext ? {
+        context: contextual
+      } : {}),
       level: friction.level,
       shouldAdapt: friction.shouldAdapt,
       ...(temporalResult ? {
@@ -160,7 +169,10 @@ export function createAdaptiveSession({
     try {
       const result = await generateAdaptiveUI(
         metrics,
-        context,
+        {
+          ...context,
+          frictionContext: contextual
+        },
         generate
       );
 
@@ -227,3 +239,4 @@ export function createAdaptiveSession({
     close
   };
 }
+

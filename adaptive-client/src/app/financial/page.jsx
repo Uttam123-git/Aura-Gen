@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { ContextDashboard } from "../../components/ContextDashboard";
+
 import {
   useState,
   useCallback
@@ -385,6 +387,7 @@ export default function FinancialPage() {
                 {financialSections.map(section => (
                   <article
                     key={section.id}
+                    data-auragen-section={section.id}
                     className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
                   >
                     <div className="mb-6 flex items-center gap-3">
@@ -537,6 +540,8 @@ export default function FinancialPage() {
               </div>
             </article>
 
+            <ContextDashboard context={serverResult?.context} />
+
             <FrictionDashboard
               metrics={metrics}
               connection={connection}
@@ -563,3 +568,5 @@ export default function FinancialPage() {
     </main>
   );
 }
+
+
