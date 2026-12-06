@@ -1,3 +1,7 @@
+﻿import {
+  buildContextInstructions,
+  resolveSectionStrategy
+} from "./sectionStrategies.js";
 import {
   calculateCognitiveLoad
 } from "./cognitiveLoad.js";
@@ -46,7 +50,8 @@ function validateContext(context) {
 
   return {
     interfaceType,
-    preserveState: true
+    preserveState: true,
+    frictionContext: context.frictionContext ?? null
   };
 }
 
@@ -74,6 +79,14 @@ export function buildAdaptivePrompt(
     .filter((factor) => STRATEGIES[factor])
     .map((factor) => STRATEGIES[factor]);
 
+  const sectionStrategy = resolveSectionStrategy(
+    uiContext.frictionContext
+  );
+
+  const contextInstructions = buildContextInstructions(
+    uiContext.frictionContext
+  );
+
   const prompt = [
     `Redesign the existing ${uiContext.interfaceType}.`,
 
@@ -92,6 +105,8 @@ export function buildAdaptivePrompt(
     "Do not remove required fields or bypass validation.",
 
     "Do not request or embed personal financial information.",
+
+    ...contextInstructions,
 
     "Apply these usability improvements:",
 
@@ -115,6 +130,8 @@ export function buildAdaptivePrompt(
     strategies,
     interfaceType: uiContext.interfaceType,
     preserveState: uiContext.preserveState,
+    targetSection: sectionStrategy.section,
+    sectionStrategy,
     reason: "High behavioral friction detected"
   };
 }
