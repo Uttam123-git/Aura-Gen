@@ -2,6 +2,7 @@
 
 import {
   useReducer,
+  useMemo,
   useEffect,
   useRef
 } from "react";
@@ -26,6 +27,7 @@ import {
 } from "../financial/formSchema.mjs";
 
 import {
+  wizardQuestions,
   createWizardState,
   wizardReducer,
   getCurrentQuestion,
@@ -33,7 +35,13 @@ import {
   REVIEW_INDEX
 } from "./wizardState.mjs";
 
+import {
+  normalizeWizardPlan,
+  applyWizardPlan
+} from "./wizardPlan.mjs";
+
 export function FinancialWizard({
+  plan = null,
   onRestore,
   onValidationError,
   onSuccessfulInteraction
@@ -45,15 +53,26 @@ export function FinancialWizard({
     submit
   } = useFinancialForm();
 
+  const normalizedPlan = useMemo(
+    () => normalizeWizardPlan(plan),
+    [plan]
+  );
+
+  const questions = useMemo(
+    () => applyWizardPlan(wizardQuestions, plan),
+    [plan]
+  );
+
   const [navigation, dispatch] = useReducer(
-    wizardReducer,
+    (current, action) =>
+      wizardReducer(current, action, questions),
     state.values,
-    createWizardState
+    values => createWizardState(values, plan)
   );
 
   const headingRef = useRef(null);
 
-  const question = getCurrentQuestion(navigation.index);
+  const question = getCurrentQuestion(navigation.index, questions);
   const progress = getWizardProgress(state.values);
   const reviewing = navigation.index === REVIEW_INDEX;
 
@@ -88,7 +107,7 @@ export function FinancialWizard({
     );
 
     if (error) {
-      onValidationError?.();
+      onValidationError?.(question?.sectionId ?? null);
     } else {
       onSuccessfulInteraction?.();
     }
@@ -105,7 +124,7 @@ export function FinancialWizard({
     submit();
 
     if (Object.keys(errors).length > 0) {
-      onValidationError?.();
+      onValidationError?.(question?.sectionId ?? null);
 
       dispatch({
         type: "RESUME",
@@ -141,7 +160,7 @@ export function FinancialWizard({
               </h2>
 
               <p className="text-xs text-slate-400">
-                Guided application mode
+                {normalizedPlan.personalized ? "AI-personalized guided mode" : "Guided application mode"}
               </p>
             </div>
           </div>
@@ -175,7 +194,7 @@ export function FinancialWizard({
 
       <div className="space-y-6 p-6 md:p-8">
         {question && !reviewing && (
-          <form noValidate onSubmit={next} className="space-y-6">
+          <form noValidate onSubmit={next} data-auragen-section={question.sectionId} className="space-y-6">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>{question.sectionTitle}</span>
 
@@ -397,3 +416,4 @@ export function FinancialWizard({
     </section>
   );
 }
+

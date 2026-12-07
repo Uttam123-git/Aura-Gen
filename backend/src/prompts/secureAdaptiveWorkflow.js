@@ -1,4 +1,8 @@
 ﻿import {
+  extractWizardPlan,
+  wizardPlanInstructions
+} from "./wizardPlan.js";
+import {
   buildGenerationMessages,
   buildRepairMessages
 } from "./fewShot.js";
@@ -66,7 +70,7 @@ export async function generateSecureAdaptiveUI(
   const startedAt = Date.now();
 
   const secureRequest =
-    request + "\n\n" + STRICT_REQUIREMENTS;
+    request + "\n\n" + STRICT_REQUIREMENTS + "\n\n" + wizardPlanInstructions();
 
   const initial = buildGenerationMessages(
     secureRequest,
@@ -126,7 +130,10 @@ export async function generateSecureAdaptiveUI(
     if (validation.valid) {
       return {
         valid: true,
-        output: validation.output,
+        output: {
+          ...validation.output,
+          wizardPlan: extractWizardPlan(response)
+        },
         attempts,
         metadata: {
           attemptCount: attempts.length,
@@ -168,3 +175,4 @@ export async function generateSecureAdaptiveUI(
     }
   };
 }
+

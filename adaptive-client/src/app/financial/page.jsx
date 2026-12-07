@@ -373,6 +373,7 @@ export default function FinancialPage() {
                 )}
 
                 <FinancialWizard
+                  plan={adaptation.accepted?.wizardPlan ?? null}
                   onRestore={restoreOriginal}
                   onValidationError={reportValidationError}
                   onSuccessfulInteraction={reportSuccessfulClick}
@@ -568,5 +569,6 @@ export default function FinancialPage() {
     </main>
   );
 }
+
 
 

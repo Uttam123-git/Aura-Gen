@@ -1,4 +1,6 @@
-﻿import {
+﻿import { applyWizardPlan } from "./wizardPlan.mjs";
+
+import {
   financialSections,
   financialFields,
   validateField,
@@ -51,25 +53,25 @@ export const wizardQuestions = Object.freeze(
 
 export const REVIEW_INDEX = wizardQuestions.length;
 
-export function findFirstIncomplete(values = {}) {
-  const index = wizardQuestions.findIndex(
+export function findFirstIncomplete(values = {}, questions = wizardQuestions) {
+  const index = questions.findIndex(
     field => validateField(field, values[field.name])
   );
 
   return index === -1 ? REVIEW_INDEX : index;
 }
 
-export function createWizardState(values = {}) {
+export function createWizardState(values = {}, plan = null) {
   return {
-    index: findFirstIncomplete(values),
+    index: findFirstIncomplete(values, applyWizardPlan(wizardQuestions, plan)),
     error: null
   };
 }
 
-export function getCurrentQuestion(index) {
+export function getCurrentQuestion(index, questions = wizardQuestions) {
   if (!Number.isInteger(index)) return null;
 
-  return wizardQuestions[index] ?? null;
+  return questions[index] ?? null;
 }
 
 export function getWizardProgress(values = {}) {
@@ -86,10 +88,10 @@ export function getWizardProgress(values = {}) {
   };
 }
 
-export function wizardReducer(state, action) {
+export function wizardReducer(state, action, questions = wizardQuestions) {
   switch (action.type) {
     case "NEXT": {
-      const question = getCurrentQuestion(state.index);
+      const question = getCurrentQuestion(state.index, questions);
 
       if (!question) return state;
 
@@ -118,7 +120,7 @@ export function wizardReducer(state, action) {
       };
 
     case "EDIT": {
-      const index = wizardQuestions.findIndex(
+      const index = questions.findIndex(
         question => question.name === action.name
       );
 
@@ -135,7 +137,7 @@ export function wizardReducer(state, action) {
 
       if (Object.keys(errors).length > 0) {
         return {
-          index: findFirstIncomplete(action.values),
+          index: findFirstIncomplete(action.values, questions),
           error: "Complete all required answers before reviewing."
         };
       }
@@ -153,9 +155,13 @@ export function wizardReducer(state, action) {
       };
 
     case "RESUME":
-      return createWizardState(action.values);
+      return {
+        index: findFirstIncomplete(action.values, questions),
+        error: null
+      };
 
     default:
       return state;
   }
 }
+
