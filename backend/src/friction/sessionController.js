@@ -1,4 +1,6 @@
-﻿import { analyzeFrictionContext } from "./contextAnalysis.js";
+﻿import { createAdaptationPolicy } from "./adaptationPolicy.js";
+
+import { analyzeFrictionContext } from "./contextAnalysis.js";
 
 import { createTemporalFrictionEngine } from "./temporalFriction.js";
 
@@ -15,6 +17,7 @@ export function createAdaptiveSession({
   context = {},
   cooldownMs = 30000,
   temporalPolicy = null,
+  maxAttempts = 3,
   clock = Date.now
 } = {}) {
   if (typeof generate !== "function") {
@@ -41,6 +44,12 @@ export function createAdaptiveSession({
   const temporal = temporalPolicy === null
     ? null
     : createTemporalFrictionEngine(temporalPolicy);
+
+  const policy = createAdaptationPolicy({
+    maxAttempts,
+    cooldownMs,
+    clock
+  });
 
   let busy = false;
   let closed = false;
@@ -73,7 +82,8 @@ export function createAdaptiveSession({
       successfulAdaptations,
       failedAdaptations,
       lastStatus,
-      remainingCooldownMs: getCooldown(clock())
+      remainingCooldownMs: getCooldown(clock()),
+      policy: policy.getState()
     };
   }
 
@@ -162,6 +172,27 @@ export function createAdaptiveSession({
       };
     }
 
+    const decision = policy.begin({
+      score: friction.score,
+      dominantSection: contextual.dominantSection,
+      dominantFactors: friction.dominantFactors
+    });
+
+    if (!decision.allowed) {
+      if (temporalResult?.triggerAdaptation) {
+        temporal.reset();
+      }
+
+      lastStatus = "monitoring";
+
+      return {
+        ...base,
+        status: lastStatus,
+        triggered: false,
+        policy: decision
+      };
+    }
+
     busy = true;
     totalAttempts++;
     lastStatus = "generating";
@@ -171,7 +202,8 @@ export function createAdaptiveSession({
         metrics,
         {
           ...context,
-          frictionContext: contextual
+          frictionContext: contextual,
+          adaptationStrategy: decision
         },
         generate
       );
@@ -199,7 +231,8 @@ export function createAdaptiveSession({
         ...base,
         status: lastStatus,
         triggered: true,
-        generation: result.generation
+        generation: result.generation,
+        policy: decision
       };
     } catch {
       if (closed) {
@@ -223,12 +256,14 @@ export function createAdaptiveSession({
         error: "Adaptive generation failed"
       };
     } finally {
+      policy.finish();
       lastAttemptAt = clock();
       busy = false;
     }
   }
 
   function close() {
+    policy.close();
     closed = true;
     lastStatus = "closed";
   }
@@ -239,4 +274,5 @@ export function createAdaptiveSession({
     close
   };
 }
+
 

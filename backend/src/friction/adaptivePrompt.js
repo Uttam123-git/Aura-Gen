@@ -1,4 +1,6 @@
-﻿import {
+﻿import { selectAdaptationStrategy } from "./adaptationPolicy.js";
+
+import {
   buildContextInstructions,
   resolveSectionStrategy
 } from "./sectionStrategies.js";
@@ -87,6 +89,12 @@ export function buildAdaptivePrompt(
     uiContext.frictionContext
   );
 
+  const decision = selectAdaptationStrategy({
+    score: friction.score,
+    dominantSection: sectionStrategy.section,
+    dominantFactors: friction.dominantFactors
+  });
+
   const prompt = [
     `Redesign the existing ${uiContext.interfaceType}.`,
 
@@ -107,6 +115,14 @@ export function buildAdaptivePrompt(
     "Do not request or embed personal financial information.",
 
     ...contextInstructions,
+
+    `Selected adaptation strategy: ${decision.strategy}.`,
+
+    `Preferred wizard help mode: ${decision.helpMode}.`,
+
+    "Prioritize the affected section while retaining every required field.",
+
+    "The host application controls consent, navigation and validation.",
 
     "Apply these usability improvements:",
 
@@ -132,6 +148,7 @@ export function buildAdaptivePrompt(
     preserveState: uiContext.preserveState,
     targetSection: sectionStrategy.section,
     sectionStrategy,
+    adaptationStrategy: decision,
     reason: "High behavioral friction detected"
   };
 }
@@ -181,3 +198,4 @@ export async function generateAdaptiveUI(
       : "validation-failed"
   };
 }
+
