@@ -1,4 +1,6 @@
-﻿
+﻿import { GenerationLimitError } from "../security/generationBudget.js";
+
+
 import "dotenv/config";
 
 import { createServer } from "node:http";
@@ -45,6 +47,19 @@ export function createApp({
       : "live");
 
   return createServer(async (req, res) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; frame-ancestors 'none'"
+    );
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()"
+    );
+
     const corsOrigin =
       process.env.AURAGEN_CORS_ORIGIN ||
       "http://localhost:5173";
@@ -290,6 +305,15 @@ export function createApp({
         result
       );
     } catch (error) {
+      if (error instanceof GenerationLimitError) {
+        res.setHeader("Retry-After", "60");
+
+        return send(429, {
+          error: error.code,
+          message: "Generation capacity reached. Try again later."
+        });
+      }
+
       if (error instanceof ProviderError) {
         console.error(
           "AuraGen provider failure:",
@@ -470,6 +494,7 @@ if (
     }
   );
 }
+
 
 
 

@@ -1,4 +1,6 @@
-﻿import { normalizeFrictionContext } from "../friction/contextAnalysis.js";
+﻿import { createHeartbeatMonitor } from "./heartbeatMonitor.js";
+
+import { normalizeFrictionContext } from "../friction/contextAnalysis.js";
 
 import {
   WebSocketServer,
@@ -117,6 +119,10 @@ export function createTelemetryGateway({
 
   const sessions = new Map();
 
+  const heartbeat = createHeartbeatMonitor({
+    timeoutMs: 60000
+  });
+
   const wss = new WebSocketServer({
     server,
     path,
@@ -161,6 +167,12 @@ export function createTelemetryGateway({
     });
 
     sessions.set(sessionId, session);
+
+    heartbeat.register(socket);
+
+    socket.on("pong", () => {
+      heartbeat.acknowledge(socket);
+    });
 
     let windowStartedAt = Date.now();
     let messageCount = 0;
@@ -231,8 +243,24 @@ export function createTelemetryGateway({
     socket.on("close", () => {
       session.close();
       sessions.delete(sessionId);
+      heartbeat.remove(socket);
     });
   });
+
+  const heartbeatTimer = setInterval(() => {
+    for (const socket of heartbeat.expired()) {
+      heartbeat.remove(socket);
+      socket.terminate();
+    }
+
+    for (const socket of wss.clients) {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.ping();
+      }
+    }
+  }, 15000);
+
+  heartbeatTimer.unref();
 
   function getStats() {
     return {
@@ -242,6 +270,8 @@ export function createTelemetryGateway({
   }
 
   function close() {
+    clearInterval(heartbeatTimer);
+    heartbeat.clear();
     for (const session of sessions.values()) {
       session.close();
     }
@@ -269,3 +299,4 @@ export function createTelemetryGateway({
     close
   };
 }
+
