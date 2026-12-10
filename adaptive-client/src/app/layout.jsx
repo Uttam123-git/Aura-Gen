@@ -1,4 +1,5 @@
 ﻿import "./globals.css";
+import "./accessibility.css";
 
 export const metadata = {
   title: "AuraGen | Adaptive Intelligence",
@@ -13,3 +14,4 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+

@@ -39,6 +39,12 @@ export function useTelemetry({
   const contextRef = useRef(null);
   const workspaceRef = useRef(null);
 
+  const [reconnectVersion, setReconnectVersion] = useState(0);
+
+  const reconnect = useCallback(() => {
+    setReconnectVersion(version => version + 1);
+  }, []);
+
   const [metrics, setMetrics] = useState(EMPTY_METRICS);
   const [context, setContext] = useState(null);
   const [connection, setConnection] = useState("disconnected");
@@ -308,7 +314,7 @@ export function useTelemetry({
       collectorRef.current = null;
       contextRef.current = null;
     };
-  }, [enabled, intervalMs, url, onResult, onDisconnect]);
+  }, [enabled, intervalMs, url, onResult, onDisconnect, reconnectVersion]);
 
   const reportValidationError = useCallback(
     (section = null) => {
@@ -346,6 +352,7 @@ export function useTelemetry({
 
   return {
     workspaceRef,
+    reconnect,
     metrics,
     context,
     connection,
@@ -357,3 +364,4 @@ export function useTelemetry({
     resetTelemetry
   };
 }
+

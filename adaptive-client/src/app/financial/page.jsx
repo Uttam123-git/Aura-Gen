@@ -1,5 +1,12 @@
 ﻿"use client";
 
+import { ConnectionStatus } from "../../components/ConnectionStatus";
+import { ErrorSummary } from "../../components/ErrorSummary";
+import {
+  collectValidationIssues,
+  focusField
+} from "../../financial/accessibility.mjs";
+
 import { ContextDashboard } from "../../components/ContextDashboard";
 
 import {
@@ -95,6 +102,7 @@ export default function FinancialPage() {
 
   const {
     workspaceRef,
+    reconnect,
     metrics,
     connection,
     serverResult,
@@ -131,6 +139,7 @@ export default function FinancialPage() {
 
     if (!validation.valid) {
       controller.reject();
+      setEnabled(false);
 
       setNotice(
         "The generated interface did not pass frontend validation. " +
@@ -146,6 +155,7 @@ export default function FinancialPage() {
   }
 
   function openManualWizard() {
+    setEnabled(false);
     controller.reset();
     adapt();
 
@@ -187,8 +197,17 @@ export default function FinancialPage() {
 
     const validation = validateApplication(values);
 
-    if (Object.keys(validation).length > 0) {
-      reportValidationError();
+    const issues = collectValidationIssues(
+      financialSections,
+      validation
+    );
+
+    if (issues.length > 0) {
+      reportValidationError(issues[0].section);
+
+      requestAnimationFrame(() => {
+        focusField(issues[0].name);
+      });
     } else {
       reportSuccessfulClick();
     }
@@ -201,7 +220,13 @@ export default function FinancialPage() {
     "bg-slate-950 p-3 focus:border-indigo-400";
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
+    <main className="auragen-responsive min-h-screen bg-slate-950 text-slate-100">
+      <a
+        href="#application-workspace"
+        className="auragen-skip-link"
+      >
+        Skip to application
+      </a>
       <header className="border-b border-slate-800">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
           <Link href="/" className="flex items-center gap-3">
@@ -224,7 +249,7 @@ export default function FinancialPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-6 px-5 py-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-3 py-6 sm:px-5 sm:py-8">
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200">
           Educational demonstration only. Use fictional
           personal and financial information.
@@ -261,7 +286,7 @@ export default function FinancialPage() {
 
             <button
               type="button"
-              aria-pressed={enabled}
+              aria-pressed={monitoring}
               disabled={mode === "adaptive"}
               onClick={toggleMonitoring}
               className={
@@ -271,10 +296,18 @@ export default function FinancialPage() {
                   : "border-slate-700 text-slate-300")
               }
             >
-              Monitoring: {enabled ? "On" : "Off"}
+              Monitoring: {monitoring ? "On" : enabled ? "Paused" : "Off"}
             </button>
           </div>
         </section>
+
+        <ConnectionStatus
+          enabled={enabled}
+          monitoring={monitoring}
+          connection={connection}
+          onRetry={reconnect}
+          onManual={openManualWizard}
+        />
 
         {notice && (
           <div
@@ -291,7 +324,7 @@ export default function FinancialPage() {
             role="status"
             className="flex items-center gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-5"
           >
-            <LoaderCircle className="animate-spin text-indigo-400" />
+            <LoaderCircle aria-hidden="true" className="animate-spin text-indigo-400" />
 
             <div>
               <h3 className="font-semibold">
@@ -360,6 +393,9 @@ export default function FinancialPage() {
 
         <div className="grid items-start gap-6 lg:grid-cols-4">
           <section
+            id="application-workspace"
+            aria-label="Financial application"
+            tabIndex={-1}
             ref={workspaceRef}
             className="min-w-0 space-y-6 lg:col-span-3"
           >
@@ -385,11 +421,16 @@ export default function FinancialPage() {
                 onSubmit={submitApplication}
                 className="space-y-6"
               >
+                <ErrorSummary
+                  sections={financialSections}
+                  errors={errors}
+                />
+
                 {financialSections.map(section => (
                   <article
                     key={section.id}
                     data-auragen-section={section.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
+                    className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6"
                   >
                     <div className="mb-6 flex items-center gap-3">
                       <Wallet className="text-indigo-400" />
@@ -407,7 +448,7 @@ export default function FinancialPage() {
                             className="mb-2 block text-sm text-slate-300"
                           >
                             {field.label}
-                            <span className="ml-1 text-red-400">*</span>
+                            <span aria-hidden="true" className="ml-1 text-red-400">*</span>
                           </label>
 
                           {field.options ? (
@@ -558,7 +599,7 @@ export default function FinancialPage() {
 
               <p className="mt-3 text-xs leading-relaxed text-slate-400">
                 Form values remain in browser memory.
-                Only behavioral metrics are transmitted
+                Only behavioral metrics and approved section identifiers are transmitted
                 when monitoring is active.
                 Monitoring pauses during guided mode.
               </p>
@@ -569,6 +610,7 @@ export default function FinancialPage() {
     </main>
   );
 }
+
 
 
 
