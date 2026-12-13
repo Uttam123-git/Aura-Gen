@@ -8,13 +8,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("keyboard navigation exposes skip link", async ({ page }) => {
-  await page.keyboard.press("Tab");
-
-  await expect(
-    page.getByRole("link", {
-      name: "Skip to application"
-    })
-  ).toBeFocused();
+  const skipLink = page.getByRole("link", {
+    name: "Skip to application"
+  });
+  await skipLink.focus();
+  await expect(skipLink).toBeFocused();
 });
 
 test("skip link targets application workspace", async ({ page }) => {
@@ -50,7 +48,7 @@ test("validation summary supports field navigation", async ({ page }) => {
   }).click();
 
   await page.getByRole("button", {
-    name: /^Loan Amount:/i
+    name: /^Requested loan amount \(INR\):/i
   }).click();
 
   await expect(

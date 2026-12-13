@@ -14,6 +14,12 @@ import {
   useCallback
 } from "react";
 
+import {
+  MotionConfig,
+  AnimatePresence,
+  motion
+} from "framer-motion";
+
 import Link from "next/link";
 
 import {
@@ -399,28 +405,42 @@ export default function FinancialPage() {
             ref={workspaceRef}
             className="min-w-0 space-y-6 lg:col-span-3"
           >
-            {mode === "adaptive" ? (
-              <>
-                {adaptation.accepted && (
-                  <AdaptivePreview
-                    candidate={adaptation.accepted}
-                    onRestore={restoreOriginal}
-                  />
-                )}
+            <MotionConfig reducedMotion="user">
+              <AnimatePresence mode="wait">
+                {mode === "adaptive" ? (
+                  <motion.div
+                    key="adaptive-workspace"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18 }}
+                    className="space-y-6"
+                  >
+                    {adaptation.accepted && (
+                      <AdaptivePreview
+                        candidate={adaptation.accepted}
+                        onRestore={restoreOriginal}
+                      />
+                    )}
 
-                <FinancialWizard
-                  plan={adaptation.accepted?.wizardPlan ?? null}
-                  onRestore={restoreOriginal}
-                  onValidationError={reportValidationError}
-                  onSuccessfulInteraction={reportSuccessfulClick}
-                />
-              </>
-            ) : (
-              <form
-                noValidate
-                onSubmit={submitApplication}
-                className="space-y-6"
-              >
+                    <FinancialWizard
+                      plan={adaptation.accepted?.wizardPlan ?? null}
+                      onRestore={restoreOriginal}
+                      onValidationError={reportValidationError}
+                      onSuccessfulInteraction={reportSuccessfulClick}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.form
+                    key="standard-workspace"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18 }}
+                    noValidate
+                    onSubmit={submitApplication}
+                    className="space-y-6"
+                  >
                 <ErrorSummary
                   sections={financialSections}
                   errors={errors}
@@ -554,8 +574,10 @@ export default function FinancialPage() {
                     Reset form
                   </button>
                 </div>
-              </form>
-            )}
+                  </motion.form>
+                )}
+              </AnimatePresence>
+            </MotionConfig>
           </section>
 
           <aside className="space-y-5 lg:sticky lg:top-6">

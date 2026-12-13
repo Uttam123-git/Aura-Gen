@@ -5,7 +5,8 @@
   "type": "module",
   "description": "AuraGen AI backend for adaptive UI generation",
   "scripts": {
-    "start": "node src/server/index.js",
+    "start": "node src/server/startIntegrated.js",
+    "start:http": "node src/server/index.js",
     "dev": "node --watch src/server/index.js",
     "test": "node --test",
     "start:integrated": "node src/server/startIntegrated.js",

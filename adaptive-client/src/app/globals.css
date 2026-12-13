@@ -1,11 +1,49 @@
 ﻿@import "tailwindcss";
 
 :root {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-elevated: #f1f5f9;
+  --sidebar-bg: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border: #e2e8f0;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --input-bg: #ffffff;
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.1);
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.1);
+  --error: #b91c1c;
+  --error-soft: rgba(185, 28, 28, 0.1);
+  --code-bg: #f1f5f9;
+  --code-text: #0f172a;
+}
+
+[data-theme="dark"] {
   color-scheme: dark;
-  --background: #080b12;
-  --foreground: #e5e7eb;
-  --surface: #111827;
-  --accent: #818cf8;
+  --bg: #090b10;
+  --surface: #11141c;
+  --surface-elevated: #181c26;
+  --sidebar-bg: #0d1017;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border: #1e293b;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-soft: rgba(99, 102, 241, 0.15);
+  --input-bg: #090b10;
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --error: #f87171;
+  --error-soft: rgba(248, 113, 113, 0.12);
+  --code-bg: #090b10;
+  --code-text: #e2e8f0;
 }
 
 * {
@@ -15,9 +53,10 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 button, input, select, textarea {
@@ -35,10 +74,38 @@ button:disabled {
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: #4338ca;
-  color: white;
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.ag-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 0.75rem;
+}
+
+.ag-card-elevated {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 0.75rem;
+}
+
+.ag-input {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 0.5rem;
+}
+
+.ag-code {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  color: var(--code-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

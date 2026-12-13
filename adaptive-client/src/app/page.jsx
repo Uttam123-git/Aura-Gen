@@ -1,150 +1,179 @@
-﻿import {
+﻿"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
   Activity,
+  ArrowRight,
   BrainCircuit,
-  MousePointer2,
+  Cpu,
+  Layers,
+  Presentation,
   ShieldCheck,
-  Timer,
-  AlertCircle,
-  Layers3,
-  Workflow
+  Wand2,
 } from "lucide-react";
 
-const signals = [
+const CORE_MODULES = [
   {
-    title: "Rage clicks",
-    icon: MousePointer2,
-    description: "Repeated interaction patterns"
-  },
-  {
-    title: "Cursor movement",
+    title: "1. Friction Engine",
+    description:
+      "Tracks pointer velocity, erratic movement, rage clicks, hesitation, and validation errors to compute a 0–100 Cognitive Load Score.",
     icon: Activity,
-    description: "Velocity and direction analysis"
   },
   {
-    title: "Hesitation",
-    icon: Timer,
-    description: "Field interaction timing"
+    title: "2. Code-Gen Agent",
+    description:
+      "Constructs context-aware prompts from approved @auragen/ui contracts using LangChain/OpenAI or deterministic Mock Mode.",
+    icon: BrainCircuit,
   },
   {
-    title: "Input errors",
-    icon: AlertCircle,
-    description: "Validation failure patterns"
-  }
+    title: "3. AST Injector",
+    description:
+      "Validates generated JSX via @babel/parser, blocks unsafe patterns, and compiles approved nodes into a safe declarative tree.",
+    icon: ShieldCheck,
+  },
+  {
+    title: "4. Dynamic Renderer",
+    description:
+      "Renders validated component trees with React Suspense and transitions into a state-preserving conversational wizard.",
+    icon: Layers,
+  },
 ];
 
-export default function Home() {
+export default function OverviewPage() {
+  const [status, setStatus] = useState({
+    online: null,
+    mode: "mock",
+    componentCount: 10,
+  });
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [hRes, mRes] = await Promise.all([
+          fetch("/api/health"),
+          fetch("/api/meta"),
+        ]);
+        if (!active) return;
+        const h = hRes.ok ? await hRes.json() : null;
+        const m = mRes.ok ? await mRes.json() : null;
+        setStatus({
+          online: h?.status === "ok",
+          mode: m?.mode || "mock",
+          componentCount: m?.componentCount ?? 10,
+        });
+      } catch {
+        if (active) setStatus((s) => ({ ...s, online: false }));
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
-    <main className="min-h-screen">
-      <header className="border-b border-white/10 px-6 py-5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-indigo-500/15 p-3">
-              <BrainCircuit className="text-indigo-400" />
-            </div>
-
-            <div>
-              <h1 className="text-xl font-bold">AuraGen</h1>
-              <p className="text-xs text-slate-400">
-                Adaptive Intelligence
-              </p>
-            </div>
-          </div>
-
-          <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-400">
-            Development preview
-          </span>
-        </div>
-      </header>
-
-      <section className="mx-auto max-w-7xl px-6 py-12">
-        <p className="mb-4 text-sm font-semibold tracking-widest text-indigo-400">
-          HUMAN-CENTERED INTERFACES
-        </p>
-
-        <h2 className="max-w-3xl text-4xl font-bold leading-tight md:text-6xl">
-          Interfaces that adapt to you.
-        </h2>
-
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-400">
-          AuraGen observes behavioral friction and aims to transform
-          complex workflows into simpler, personalized experiences.
-        </p>
-
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {signals.map(({ title, icon: Icon, description }) => (
-            <article
-              key={title}
-              className="rounded-2xl border border-white/10 bg-slate-900/60 p-5"
+    <main className="mx-auto max-w-6xl space-y-6">
+      <section className="ag-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">AuraGen AI</h1>
+            <p
+              className="mt-1 text-sm"
+              style={{ color: "var(--text-secondary)" }}
             >
-              <Icon className="mb-5 text-indigo-400" />
-
-              <h3 className="font-semibold">{title}</h3>
-
-              <p className="mt-2 text-sm text-slate-400">
-                {description}
-              </p>
-
-              <p className="mt-5 text-3xl font-bold">--</p>
-
-              <p className="mt-2 text-xs text-slate-500">
-                Awaiting browser integration
-              </p>
-            </article>
-          ))}
+              Self-healing generative UI that detects interaction friction and
+              transforms complex forms into a state-preserving guided wizard.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+            <span
+              className="rounded-full border px-2.5 py-1"
+              style={{
+                borderColor: "var(--border)",
+                color:
+                  status.online === true
+                    ? "var(--success)"
+                    : status.online === false
+                      ? "var(--error)"
+                      : "var(--text-secondary)",
+              }}
+            >
+              {status.online === true
+                ? "Backend Connected"
+                : status.online === false
+                  ? "Backend Offline"
+                  : "Checking Backend..."}
+            </span>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1"
+              style={{
+                borderColor: "var(--border)",
+                color:
+                  status.mode === "live" ? "var(--accent)" : "var(--warning)",
+              }}
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              {status.mode === "live" ? "Live AI" : "Mock Mode"}
+            </span>
+          </div>
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-3">
-          <article className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 lg:col-span-2">
-            <div className="flex items-center gap-3">
-              <Layers3 className="text-indigo-400" />
-              <h3 className="text-lg font-semibold">
-                Adaptive workspace
-              </h3>
-            </div>
-
-            <div className="mt-6 rounded-xl border border-dashed border-slate-700 p-12 text-center">
-              <Workflow className="mx-auto mb-4 text-slate-500" />
-
-              <h4 className="font-semibold">
-                Financial form workspace
-              </h4>
-
-              <p className="mt-2 text-sm text-slate-400">
-                Financial workflow integration is pending.
-              </p>
-            </div>
-          </article>
-
-          <article className="rounded-2xl border border-white/10 bg-slate-900/60 p-6">
-            <ShieldCheck className="mb-4 text-emerald-400" />
-
-            <h3 className="text-lg font-semibold">
-              Privacy by design
-            </h3>
-
-            <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              The telemetry protocol is designed to transmit
-              behavioral metrics instead of private form values.
-            </p>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <p className="text-sm text-slate-400">
-                Cognitive load score
-              </p>
-
-              <p className="mt-2 text-4xl font-bold">--</p>
-
-              <p className="mt-2 text-xs text-slate-500">
-                Backend connection pending
-              </p>
-            </div>
-          </article>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Link
+            href="/financial"
+            className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition"
+            style={{ background: "var(--accent)" }}
+          >
+            Start Financial Application
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/playground"
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition"
+            style={{
+              borderColor: "var(--border)",
+              background: "var(--surface-elevated)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <Wand2 className="h-4 w-4" />
+            Open AI Playground
+          </Link>
+          <Link
+            href="/review"
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition"
+            style={{
+              borderColor: "var(--border)",
+              color: "var(--text-secondary)",
+            }}
+          >
+            <Presentation className="h-4 w-4" />
+            Review Mode
+          </Link>
         </div>
       </section>
 
-      <footer className="border-t border-white/10 p-6 text-center text-xs text-slate-500">
-        AuraGen — Adaptive UI Research and Engineering
-      </footer>
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {CORE_MODULES.map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <article key={mod.title} className="ag-card p-5 space-y-2">
+              <div className="flex items-center gap-2">
+                <Icon className="h-4 w-4" style={{ color: "var(--accent)" }} />
+                <h2 className="text-sm font-semibold">{mod.title}</h2>
+              </div>
+              <p
+                className="text-xs leading-relaxed"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {mod.description}
+              </p>
+            </article>
+          );
+        })}
+      </section>
     </main>
   );
 }
